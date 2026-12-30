@@ -44,6 +44,10 @@ export const healthRoutes = async (fastify: FastifyInstance) => {
     };
   });
 
+  // Is the process up? Never touches the database, so polling it lets a
+  // scale-to-zero database (Neon) sleep. Used by the staging health check.
+  fastify.get('/health/live', async () => ({ status: 'ok' }));
+
   // Informational status of each third-party API, for monitoring and
   // debugging. Always 200; never gate routing on this route.
   fastify.get('/health/deps', async () => {

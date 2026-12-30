@@ -1,0 +1,46 @@
+# Staging API on DigitalOcean App Platform. Used once, to create the app:
+# https://cloud.digitalocean.com/apps/new?repo=https://github.com/rubb3rDucc/showshowshow/tree/staging
+# After that, .github/workflows/deploy-staging.yml triggers every deploy.
+# This repo is public: never put a real secret in here. Entries without a value
+# are prompted for when the app is created.
+spec:
+  name: showshowshow-staging-api
+  services:
+    - name: api
+      git:
+        repo_clone_url: https://github.com/rubb3rDucc/showshowshow.git
+        branch: staging
+      source_dir: backend
+      environment_slug: node-js
+      build_command: pnpm run build:prod
+      run_command: pnpm start
+      instance_size_slug: apps-s-1vcpu-0.5gb
+      instance_count: 1
+      health_check:
+        # Not /health: that one queries the database every 10s, which would keep
+        # a scale-to-zero database (Neon) awake and burn its free compute hours.
+        http_path: /health/live
+      envs:
+        - key: NODE_ENV
+          value: production # same code paths as prod (SSL to the DB, strict CORS)
+          scope: RUN_TIME
+        - key: FRONTEND_URL
+          value: https://staging.showshowshow-frontend.pages.dev
+          scope: RUN_TIME
+        - key: ANIME_API_ENABLED
+          value: "false"
+          scope: RUN_TIME
+        - key: DATABASE_URL
+          scope: RUN_TIME
+          type: SECRET
+        - key: CLERK_PUBLISHABLE_KEY
+          scope: RUN_TIME
+        - key: CLERK_SECRET_KEY
+          scope: RUN_TIME
+          type: SECRET
+        - key: CLERK_WEBHOOK_SECRET
+          scope: RUN_TIME
+          type: SECRET
+        - key: TMDB_API_KEY
+          scope: RUN_TIME
+          type: SECRET

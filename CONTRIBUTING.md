@@ -8,7 +8,6 @@ Thanks for your interest in contributing. Here's what you need to know to get st
 - pnpm
 - PostgreSQL 15+ (or a Supabase account)
 - A Clerk account (authentication)
-- A Stripe account (billing, optional for most work)
 
 See [`backend/README.md`](backend/README.md) and [`frontend/README.md`](frontend/README.md) for the full environment variable reference and setup steps.
 
@@ -73,10 +72,40 @@ This matters when reading a lockfile error: the specifier pnpm compares is the o
 3. Open a pull request against `master`. Fill in the description with what changed and why.
 4. All CI checks must pass before merging.
 
+## Staging
+
+Pushing to the `staging` branch puts that code live at <https://staging.showshowshow-frontend.pages.dev>. Production is not affected: it only ships from the `Deploy` workflow.
+
+```bash
+git push --force-with-lease origin HEAD:staging   # put the current branch on staging
+```
+
+Treat `staging` as disposable. Whatever was pushed last is what is live, and nothing is merged from it: pull requests still go from your branch to `master`.
+
+It has its own API, its own database, and Clerk's development login, so nothing done there touches real accounts.
+
+Migrations run on every push. If you replace a branch that added a migration with one that does not have it, `migrate:up` stops with "previously executed migration is missing". Refill the database to clear it.
+
+To fill an empty staging database from your local one:
+
+```bash
+pg_dump --no-owner --no-acl showshowshow | psql -v ON_ERROR_STOP=1 --single-transaction "$STAGING_DATABASE_URL"
+```
+
+It stops without changing anything if the target already has tables.
+
+### First-time setup
+
+1. **Database:** create a Postgres database (Neon's free plan works) and fill it with the command above. Use the direct connection string, not the pooled one.
+2. **API:** open [this DigitalOcean link](https://cloud.digitalocean.com/apps/new?repo=https://github.com/rubb3rDucc/showshowshow/tree/staging) and fill in the values it asks for. Use Clerk's `test` keys.
+3. **Site:** create a Cloudflare API token with the *Cloudflare Pages: Edit* permission.
+4. **GitHub:** in Settings > Environments > `staging`, add the secrets `DATABASE_URL`, `DIGITALOCEAN_ACCESS_TOKEN`, `DO_BACKEND_APP_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and the variables `VITE_API_URL`, `VITE_CLERK_PUBLISHABLE_KEY`.
+5. **New sign-ups:** in Clerk's development instance, add a webhook to `<staging API>/api/webhooks/clerk` for the `user.*` events, then put its signing secret in the DigitalOcean app as `CLERK_WEBHOOK_SECRET`.
+
 ## Backend Conventions
 
 - Use `authenticateClerk` for new authenticated routes; avoid the legacy JWT plugin for new work.
-- Protect paid features with the `requireSubscription` decorator.
+- Use `requireClerkAdmin` for writes to data every user shares (e.g. networks).
 - Use Kysely for all database queries — no raw SQL strings.
 - Throw custom error classes from `src/lib/errors.ts`, never plain strings.
 - Wrap multi-step database operations in a Kysely transaction.
@@ -100,7 +129,6 @@ Update `backend/src/db/types.ts` whenever the schema changes.
 
 - Use `useAuth()` / `useUser()` from Clerk — there is no custom auth store.
 - Fetch server data with TanStack Query hooks; use mutations to invalidate related queries.
-- A `403` response should dispatch a `show-upgrade-modal` custom event rather than handling it inline.
 - Prefer Mantine components for forms and UI primitives.
 - Track analytics events with `posthog.capture()` after significant user actions.
 

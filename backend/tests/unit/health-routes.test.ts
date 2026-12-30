@@ -62,6 +62,17 @@ describe('Health routes', () => {
     });
   });
 
+  describe('GET /health/live', () => {
+    it('answers without touching the database', async () => {
+      testConnection.mockRejectedValue(new Error('connection refused'));
+
+      const response = await app.inject({ method: 'GET', url: '/health/live' });
+
+      expect(response.statusCode).toBe(200);
+      expect(testConnection).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /health/deps', () => {
     it('reports each external API and stays 200 when one fails', async () => {
       createExternalApi({ name: 'Healthy provider', timeoutMs: 1000, probe: async () => true });

@@ -1,0 +1,143 @@
+name: Deploy staging
+
+# Every push to `staging` goes live on the staging site. Production is separate:
+# it only ships from deploy.yml, by hand or by publishing a release.
+on:
+  push:
+    branches: [staging]
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false # never interrupt a migration halfway
+
+permissions: {}
+
+env:
+  SITE_URL: https://staging.showshowshow-frontend.pages.dev
+  PAGES_PROJECT: showshowshow-frontend
+
+jobs:
+  # Before staging is set up, skip quietly. Half set up, fail and name what is missing.
+  check:
+    name: Check setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: staging
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          DO_BACKEND_APP_ID: ${{ secrets.DO_BACKEND_APP_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          secrets="DATABASE_URL DIGITALOCEAN_ACCESS_TOKEN DO_BACKEND_APP_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID"
+          set_count=0
+          missing=""
+          for name in $secrets VITE_API_URL VITE_CLERK_PUBLISHABLE_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          for name in $secrets; do
+            if [ -n "${!name}" ]; then set_count=$((set_count + 1)); fi
+          done
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ "$set_count" -eq 0 ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Staging is not set up yet, nothing deployed. See the Staging section of CONTRIBUTING.md."
+          else
+            echo "::error::Staging environment is missing:$missing"
+            exit 1
+          fi
+
+  migrate:
+    name: Run DB migrations
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: backend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate
+        run: pnpm run migrate:up
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NODE_ENV: production # enables SSL in the pool config
+
+  api:
+    name: Deploy API (DigitalOcean)
+    needs: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - uses: digitalocean/action-doctl@3cb3953159719656269e044e0e24ca16dd2a690f # v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - name: Deploy
+        env:
+          DO_BACKEND_APP_ID: ${{ secrets.DO_BACKEND_APP_ID }}
+        run: doctl apps create-deployment "$DO_BACKEND_APP_ID" --wait
+
+  site:
+    name: Deploy site (Cloudflare Pages)
+    needs: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: ${{ env.SITE_URL }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # VITE_* are baked in at build time and visible in the browser, so they are
+      # plain variables, not secrets. No PostHog key: staging stays out of the stats.
+      - name: Build
+        run: pnpm run build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_ENABLE_REVIEWS: 'true'
+      # Any branch other than the project's production branch (main) publishes to
+      # <branch>.<project>.pages.dev, so this can never replace the live site.
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4.177.0 pages project create "$PAGES_PROJECT" --production-branch=main || echo "Project already exists, carrying on"
+          npx --yes wrangler@4.177.0 pages deploy dist --project-name="$PAGES_PROJECT" --branch=staging --commit-dirty=true
+          echo "Staging: $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
