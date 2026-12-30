@@ -150,14 +150,6 @@ export const cacheKeys = {
   },
   libraryItem: (userId: string, libraryId: string) => `library:item:${userId}:${libraryId}`,
   libraryCheck: (userId: string, contentId: string) => `library:check:${userId}:${contentId}`,
-  schedule: (userId: string, start?: string, end?: string) => {
-    if (start && end) {
-      return `schedule:${userId}:${start}:${end}`;
-    }
-    return `schedule:${userId}:all`;
-  },
-  scheduleDate: (userId: string, date: string) => `schedule:date:${userId}:${date}`,
-  queue: (userId: string) => `queue:${userId}`,
 };
 
 /**

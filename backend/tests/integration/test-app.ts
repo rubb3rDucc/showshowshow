@@ -9,9 +9,6 @@ import { db } from '../../src/db/index.js';
 import { errorHandlerPlugin } from '../../src/plugins/error-handler.js';
 import { rateLimitPlugin } from '../../src/plugins/rate-limit.js';
 import { contentRoutes } from '../../src/routes/content.js';
-import { queueRoutes } from '../../src/routes/queue.js';
-import { scheduleRoutes } from '../../src/routes/schedule.js';
-import { scheduleGenerateRoutes } from '../../src/routes/schedule-generate.js';
 import { libraryRoutes } from '../../src/routes/library.js';
 import { networkRoutes } from '../../src/routes/networks.js';
 import { authRoutes } from '../../src/routes/auth.js';
@@ -70,9 +67,6 @@ export async function buildTestApp(options: TestAppOptions = {}): Promise<Fastif
   // Register routes
   await app.register(authRoutes, { prefix: '/api/auth' });
   await app.register(contentRoutes);
-  await app.register(queueRoutes);
-  await app.register(scheduleRoutes);
-  await app.register(scheduleGenerateRoutes);
   await app.register(libraryRoutes);
   await app.register(networkRoutes);
 

@@ -1,5 +1,5 @@
 import { Modal } from '@mantine/core';
-import { X, Plus, ListPlus, User, Loader2 } from 'lucide-react';
+import { X, Plus, User, Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLocation } from 'wouter';
@@ -22,9 +22,7 @@ interface ContentDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddToLibrary: () => void;
-  onAddToQueue: () => void;
   isAddingToLibrary?: boolean;
-  isAddingToQueue?: boolean;
 }
 
 export function ContentDetailModal({
@@ -32,9 +30,7 @@ export function ContentDetailModal({
   isOpen,
   onClose,
   onAddToLibrary,
-  onAddToQueue,
   isAddingToLibrary = false,
-  isAddingToQueue = false,
 }: ContentDetailModalProps) {
   const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState<'cast' | 'crew'>('cast');
@@ -107,14 +103,6 @@ export function ContentDetailModal({
             onClick={onAddToLibrary}
           >
             Add
-          </Button>
-          <Button
-            variant="default"
-            leftIcon={<ListPlus size={14} />}
-            loading={isAddingToQueue}
-            onClick={onAddToQueue}
-          >
-            Queue
           </Button>
         </div>
         <button
@@ -266,15 +254,6 @@ export function ContentDetailModal({
             onClick={onAddToLibrary}
           >
             Add to Library
-          </Button>
-          <Button
-            variant="default"
-            className="flex-1"
-            leftIcon={<ListPlus size={16} />}
-            loading={isAddingToQueue}
-            onClick={onAddToQueue}
-          >
-            Add to Lineup
           </Button>
         </div>
       </div>

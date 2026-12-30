@@ -8,10 +8,7 @@ export function Login() {
           ShowShowShow
         </h1>
         <p className="text-[rgb(var(--color-text-secondary))] text-sm leading-relaxed">
-          Build a lineup of shows, then auto-generate a viewing schedule.
-        </p>
-        <p className="text-[rgb(var(--color-text-tertiary))] text-xs mt-2 italic">
-          An early experiment in reducing decision fatigue.
+          Track what you watch, rate it, and find what to watch next.
         </p>
       </div>
       <SignIn
@@ -37,9 +34,6 @@ export function Login() {
         <a href="https://showshowshow.app/privacy" target="_blank" rel="noopener noreferrer" className="underline hover:text-[rgb(var(--color-text-secondary))]">
           Privacy Policy
         </a>
-      </p>
-      <p className="text-[rgb(var(--color-text-tertiary))] text-xs mt-3 text-center">
-        Free for 7 days. $5/month after. No charge during trial.
       </p>
     </div>
   );

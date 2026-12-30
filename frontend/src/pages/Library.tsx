@@ -19,7 +19,6 @@ import { PosterSizeControl } from '../components/library/PosterSizeControl';
 import { useCollections, useListItems, type CollectionItem } from '../hooks/useCollections';
 import { usePosterSize } from '../hooks/usePosterSize';
 import { getLibrary, removeFromLibrary, updateLibraryItem, checkLibrary } from '../api/library';
-import { addToQueue } from '../api/content';
 import { libraryItemToUI } from '../utils/library.utils';
 import type {
   LibraryItemUI,
@@ -180,18 +179,6 @@ export function Library() {
     },
   });
 
-  const addToQueueMutation = useMutation({
-    mutationFn: addToQueue,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['queue'] });
-      toast.success('Added to queue');
-    },
-    onError: (error: Error) => {
-      captureApiError(error, { operation: 'addToQueue' });
-      toast.error(error?.message || 'Failed to add to queue');
-    },
-  });
-
   // Searched, status/type-filtered, sorted items for the single library wall.
   const filteredLibrary = useMemo(() => {
     const filtered = libraryItemsUI.filter((item) => {
@@ -241,7 +228,6 @@ export function Library() {
     setIsModalOpen(false);
     setSelectedItem(null);
   };
-  const handleAddToQueue = (item: LibraryItemUI) => addToQueueMutation.mutate({ content_id: item.contentId });
   const handleRemove = (id: string) => {
     if (confirm('Are you sure you want to remove this from your library?')) removeMutation.mutate(id);
   };
@@ -423,7 +409,6 @@ export function Library() {
           isOpen={isModalOpen}
           onClose={handleCloseModal}
           onSave={handleSave}
-          onAddToQueue={handleAddToQueue}
           onRemove={handleRemove}
         />
       )}

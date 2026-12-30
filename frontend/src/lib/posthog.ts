@@ -98,7 +98,7 @@ export function captureException(
 export function captureApiError(
   error: Error,
   context: {
-    operation: string; // e.g., 'addToLibrary', 'deleteFromQueue'
+    operation: string; // e.g., 'addToLibrary', 'updateLibraryItem'
     extra?: Record<string, unknown>;
   }
 ): void {

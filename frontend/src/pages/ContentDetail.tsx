@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useLocation } from 'wouter';
 import { Container, Button, Loader, Center, Tabs, Rating } from '@mantine/core';
-import { ArrowLeft, Plus, ListPlus, Trash2, Star, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Star, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { getEpisodesByContentId } from '../api/content';
 import {
@@ -14,7 +14,6 @@ import {
 import { libraryItemToUI } from '../utils/library.utils';
 import { formatFullDate } from '../utils/format';
 import type { LibraryStatus } from '../types/library.types';
-import { useAddToQueue, isAlreadyInQueueError } from '../hooks/useAddToQueue';
 import { EpisodeTracker } from '../components/library/EpisodeTracker';
 import { RelatedTitles } from '../components/discover/RelatedTitles';
 import { TitleRelations } from '../components/detail/TitleRelations';
@@ -85,22 +84,6 @@ function ContentDetailView({ source }: { source: TitleSource }) {
   });
 
   // ---- Mutations ----
-  const addToQueueMutation = useAddToQueue();
-
-  const handleAddToQueue = () => {
-    if (!contentId) return;
-    addToQueueMutation.mutate(
-      { contentId },
-      {
-        onSuccess: () => toast.success('Added to lineup'),
-        onError: (err) =>
-          toast[isAlreadyInQueueError(err) ? 'info' : 'error'](
-            isAlreadyInQueueError(err) ? 'Already in your lineup' : 'Failed to add to lineup'
-          ),
-      }
-    );
-  };
-
   const addToLibraryMutation = useMutation({
     mutationFn: () => addToLibrary({ content_id: contentId!, status: 'plan_to_watch' }),
     onSuccess: () => {
@@ -448,16 +431,6 @@ function ContentDetailView({ source }: { source: TitleSource }) {
                   <div className="pt-3 border-t border-[rgb(var(--color-border-subtle))] space-y-2">
                     <Button
                       fullWidth
-                      color="teal"
-                      leftSection={<ListPlus size={16} />}
-                      onClick={handleAddToQueue}
-                      loading={addToQueueMutation.isPending}
-                      className="font-semibold"
-                    >
-                      Add to Lineup
-                    </Button>
-                    <Button
-                      fullWidth
                       variant="subtle"
                       color="red"
                       leftSection={<Trash2 size={16} />}
@@ -480,16 +453,6 @@ function ContentDetailView({ source }: { source: TitleSource }) {
                     className="font-semibold"
                   >
                     Add to Library
-                  </Button>
-                  <Button
-                    fullWidth
-                    variant="default"
-                    leftSection={<ListPlus size={16} />}
-                    onClick={handleAddToQueue}
-                    loading={addToQueueMutation.isPending}
-                    className="font-semibold"
-                  >
-                    Add to Lineup
                   </Button>
                 </>
               )}

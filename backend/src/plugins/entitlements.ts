@@ -1,7 +1,8 @@
-import type { FastifyRequest } from 'fastify';
-import { authenticateClerk } from './clerk-auth.js';
+/**
+ * Subscription state. Parked: nothing is gated and billing routes are not
+ * registered (see index.ts). Kept so billing can come back without a rebuild.
+ */
 import { db } from '../db/index.js';
-import { ForbiddenError } from '../lib/errors.js';
 import type { Database } from '../db/types.js';
 
 export type EntitlementPlan = 'free' | 'preview' | 'pro';
@@ -57,47 +58,6 @@ export async function getUserEntitlement(
  */
 export function canAccessProFeatures(plan: EntitlementPlan): boolean {
   return plan === 'pro' || plan === 'preview';
-}
-
-/**
- * Middleware to require an active subscription (pro or preview)
- * Use as preHandler on protected routes
- * Note: Admins bypass subscription checks
- */
-export async function requireActiveSubscription(
-  request: FastifyRequest
-): Promise<void> {
-  // First, authenticate the user
-  await authenticateClerk(request);
-
-  if (!request.user) {
-    throw new ForbiddenError('Authentication required');
-  }
-
-  // Admins bypass subscription checks
-  if (request.user.isAdmin) {
-    return;
-  }
-
-  // Get user's entitlement
-  const entitlement = await getUserEntitlement(request.user.userId);
-
-  if (!entitlement) {
-    // No entitlement record - this shouldn't happen, but treat as free
-    throw new ForbiddenError(
-      'Active subscription required. Your trial has expired.'
-    );
-  }
-
-  // Compute effective plan
-  const effectivePlan = computeEffectivePlan(entitlement);
-
-  // Check if user can access
-  if (!canAccessProFeatures(effectivePlan)) {
-    throw new ForbiddenError(
-      'Active subscription required. Your trial has expired.'
-    );
-  }
 }
 
 /**

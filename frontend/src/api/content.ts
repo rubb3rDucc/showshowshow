@@ -1,5 +1,5 @@
 import { apiCall } from './client';
-import type { SearchResponse, SearchResult, Content, QueueItem, Episode } from '../types/api';
+import type { SearchResponse, SearchResult, Content, Episode } from '../types/api';
 import type { TitleDetail, TitleSeason } from '../types/titleDetail';
 
 /**
@@ -94,72 +94,6 @@ export async function getEpisodesByContentId(contentId: string, season?: number)
 export async function getEpisodes(tmdbId: number, season?: number): Promise<Episode[]> {
   const params = season ? `?season=${season}` : '';
   return apiCall<Episode[]>(`/api/content/${tmdbId}/episodes${params}`);
-}
-
-/**
- * Get user's queue
- */
-export async function getQueue(): Promise<QueueItem[]> {
-  return apiCall<QueueItem[]>('/api/queue');
-}
-
-/**
- * Add content to queue
- */
-export async function addToQueue(data: { content_id: string; season?: number | null; episode?: number | null }): Promise<QueueItem> {
-  return apiCall<QueueItem>('/api/queue', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
-/**
- * Remove content from queue
- */
-export async function removeFromQueue(queueItemId: string): Promise<void> {
-  return apiCall<void>(`/api/queue/${queueItemId}`, {
-    method: 'DELETE',
-  });
-}
-
-/**
- * Toggle whether a queue item participates in schedule generation.
- * Keeps the item in the lineup; the generator skips it when is_active is false.
- */
-export async function setQueueItemActive(
-  queueItemId: string,
-  isActive: boolean
-): Promise<{ success: boolean; is_active: boolean }> {
-  return apiCall(`/api/queue/${queueItemId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ is_active: isActive }),
-  });
-}
-
-// Update a queue item's per-show scheduler flags (any subset).
-export async function updateQueueItem(
-  queueItemId: string,
-  patch: {
-    include_watched?: boolean;
-    episode_order?: 'sequential' | 'shuffle';
-    resume_from_last_watched?: boolean;
-  }
-): Promise<{ success: boolean }> {
-  return apiCall(`/api/queue/${queueItemId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
-  });
-}
-
-/**
- * Reorder queue items
- * @param itemIds - Array of queue item IDs in desired order
- */
-export async function reorderQueue(itemIds: string[]): Promise<void> {
-  return apiCall<void>('/api/queue/reorder', {
-    method: 'PUT',
-    body: JSON.stringify({ item_ids: itemIds }),
-  });
 }
 
 /**

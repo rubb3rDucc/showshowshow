@@ -16,14 +16,10 @@ import { getEnvConfig, isProduction } from './lib/env-detection.js';
 import { authRoutes } from './routes/auth.js';
 import { clerkWebhookRoutes } from './routes/clerk-webhooks.js';
 import { contentRoutes } from './routes/content.js';
-import { queueRoutes } from './routes/queue.js';
-import { scheduleRoutes } from './routes/schedule.js';
-import { scheduleGenerateRoutes } from './routes/schedule-generate.js';
 import { libraryRoutes } from './routes/library.js';
 import { userRoutes } from './routes/user.js';
 import { networkRoutes } from './routes/networks.js';
 import { peopleRoutes } from './routes/people.js';
-import { billingRoutes } from './routes/billing.js';
 import { reviewsRoutes } from './routes/reviews.js';
 import { listsRoutes } from './routes/lists.js';
 import { healthRoutes } from './routes/health.js';
@@ -148,14 +144,11 @@ const start = async () => {
 
     // Other routes with global rate limiting
     await fastify.register(contentRoutes);
-    await fastify.register(queueRoutes);
-    await fastify.register(scheduleRoutes);
-    await fastify.register(scheduleGenerateRoutes);
     await fastify.register(libraryRoutes);
     await fastify.register(userRoutes);
     await fastify.register(networkRoutes);
     await fastify.register(peopleRoutes);
-    await fastify.register(billingRoutes);
+    // routes/billing.ts is deliberately not registered: the app is free for now.
     await fastify.register(reviewsRoutes);
     await fastify.register(listsRoutes);
 
@@ -178,22 +171,6 @@ const start = async () => {
     console.log(`   GET  ${host}:${port}/api/content/search?q=query`);
     console.log(`   GET  ${host}:${port}/api/content/:tmdbId`);
     console.log(`   GET  ${host}:${port}/api/content/:tmdbId/episodes`);
-    console.log(`   GET  ${host}:${port}/api/content/library`);
-    console.log(`📋 Queue endpoints:`);
-    console.log(`   GET    ${host}:${port}/api/queue`);
-    console.log(`   POST   ${host}:${port}/api/queue`);
-    console.log(`   PUT    ${host}:${port}/api/queue/reorder`);
-    console.log(`   DELETE ${host}:${port}/api/queue/:id`);
-    console.log(`📅 Schedule endpoints:`);
-    console.log(`   GET    ${host}:${port}/api/schedule`);
-    console.log(`   GET    ${host}:${port}/api/schedule/date/:date`);
-    console.log(`   POST   ${host}:${port}/api/schedule`);
-    console.log(`   PUT    ${host}:${port}/api/schedule/:id`);
-    console.log(`   DELETE ${host}:${port}/api/schedule/:id`);
-    console.log(`   POST   ${host}:${port}/api/schedule/:id/watched`);
-    console.log(`⚙️  Schedule generation:`);
-    console.log(`   POST   ${host}:${port}/api/schedule/generate/queue`);
-    console.log(`   POST   ${host}:${port}/api/schedule/generate/shows`);
     console.log(`👤 User settings:`);
     console.log(`   PATCH  ${host}:${port}/api/user/email`);
     console.log(`   PATCH  ${host}:${port}/api/user/password`);

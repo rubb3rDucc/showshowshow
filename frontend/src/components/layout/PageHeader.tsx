@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 interface PageHeaderProps {
-  /** Small label above the title (e.g. "Your Lineup"). Optional. */
+  /** Small label above the title. Optional. */
   eyebrow?: string;
   /** Main page title. */
   title: string;

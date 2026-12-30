@@ -3,7 +3,7 @@ import { Modal, Drawer, useMantineTheme } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { X, ListPlus, Trash2, ExternalLink } from 'lucide-react';
+import { X, Trash2, ExternalLink } from 'lucide-react';
 import type { LibraryItemUI, LibraryStatus } from '../../types/library.types';
 import { getContentByTmdbId } from '../../api/content';
 import { EpisodeTracker } from './EpisodeTracker';
@@ -16,7 +16,6 @@ interface LibraryDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (updates: Partial<LibraryItemUI>) => void;
-  onAddToQueue: (item: LibraryItemUI) => void;
   onRemove: (id: string) => void;
 }
 
@@ -38,7 +37,6 @@ export function LibraryDetailModal({
   isOpen,
   onClose,
   onSave,
-  onAddToQueue,
   onRemove,
 }: LibraryDetailModalProps) {
   const theme = useMantineTheme();
@@ -230,24 +228,9 @@ export function LibraryDetailModal({
             Kept near the top so they're discoverable without scrolling the episode list. */}
         <div className="pt-2 border-t border-[rgb(var(--color-border-subtle))]">
           <p className="text-xs font-medium text-[rgb(var(--color-text-tertiary))] mb-2">Actions</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Button
-              variant="primary"
-              leftIcon={<ListPlus size={16} />}
-              onClick={() => onAddToQueue(item)}
-              className="w-full"
-            >
-              Add to Lineup
-            </Button>
-            <Button
-              variant="danger"
-              leftIcon={<Trash2 size={16} />}
-              onClick={handleRemove}
-              className="w-full"
-            >
-              Remove from library
-            </Button>
-          </div>
+          <Button variant="danger" leftIcon={<Trash2 size={16} />} onClick={handleRemove}>
+            Remove from library
+          </Button>
         </div>
 
         {/* Episode tracker (shows) */}

@@ -2,7 +2,7 @@ import { Route, Switch, Redirect } from 'wouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 import { useAuth, useUser } from '@clerk/clerk-react';
-import { useEffect, lazy, Suspense, useState, useCallback, useRef } from 'react';
+import { useEffect, lazy, Suspense, useRef } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { setGlobalTokenGetter } from './api/client';
 import { initPostHog, identifyUser } from './lib/posthog';
@@ -13,15 +13,6 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 initPostHog();
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { Layout } from './components/layout/Layout';
-import { UpgradeModal } from './components/billing/UpgradeModal';
-import { getSubscriptionStatus } from './api/billing';
-
-// Custom event type for subscription-required events
-declare global {
-  interface WindowEventMap {
-    'subscription-required': CustomEvent<{ message: string }>;
-  }
-}
 
 // Eagerly loaded pages (core navigation)
 import { Login } from './pages/Login';
@@ -33,7 +24,6 @@ import { Browse } from './pages/Browse';
 import { NetworkSectionGrid } from './pages/NetworkSectionGrid';
 import { Networks } from './pages/Networks';
 import { ClerkTest } from './pages/ClerkTest';
-import { ProtoSchedule } from './pages/ProtoSchedule';
 import { flags } from './flags';
 const Reviews = lazy(() => import('./pages/Reviews').then(m => ({ default: m.Reviews })));
 const ReviewEditor = lazy(() => import('./pages/ReviewEditor').then(m => ({ default: m.ReviewEditor })));
@@ -70,8 +60,6 @@ const queryClient = new QueryClient({
 function App() {
   const { getToken, isSignedIn } = useAuth();
   const { user, isLoaded: isUserLoaded } = useUser();
-  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
-  const [upgradeMessage, setUpgradeMessage] = useState('');
   const hasShownWelcomeRef = useRef(false);
 
   // Set up global token getter for API calls
@@ -103,59 +91,14 @@ function App() {
       hasShownWelcomeRef.current = true;
       localStorage.setItem(welcomeShownKey, 'true');
 
-      // Fetch subscription status to determine appropriate message
-      const showWelcomeToast = async () => {
-        const firstName = user.firstName || 'there';
-
-        try {
-          const status = await getSubscriptionStatus();
-
-          if (status.plan === 'preview') {
-            // New user with trial
-            toast.success(`Welcome to ShowShowShow, ${firstName}!`, {
-              description: 'Your 7-day free trial has started. Enjoy full access to all features.',
-              duration: 6000,
-            });
-          } else if (status.plan === 'free') {
-            // Returning user without trial (abuse prevention or expired)
-            toast.info(`Welcome back, ${firstName}!`, {
-              description: 'Subscribe to unlock all features.',
-              duration: 6000,
-            });
-          } else if (status.plan === 'pro') {
-            // Existing subscriber
-            toast.success(`Welcome back, ${firstName}!`, {
-              description: 'Thanks for being a subscriber!',
-              duration: 6000,
-            });
-          }
-        } catch {
-          // Fallback if status fetch fails
-          toast.success(`Welcome to ShowShowShow, ${firstName}!`, {
-            duration: 6000,
-          });
-        }
+      const showWelcomeToast = () => {
+        toast.success(`Welcome to ShowShowShow, ${user.firstName || 'there'}!`, { duration: 6000 });
       };
 
-      // Small delay to ensure the page has rendered and token is ready
+      // Small delay so the page has rendered
       setTimeout(showWelcomeToast, 500);
     }
   }, [isUserLoaded, isSignedIn, user]);
-
-  // Listen for subscription-required events (403 errors from API)
-  useEffect(() => {
-    const handler = (event: CustomEvent<{ message: string }>) => {
-      setUpgradeMessage(event.detail.message);
-      setUpgradeModalOpen(true);
-    };
-    window.addEventListener('subscription-required', handler);
-    return () => window.removeEventListener('subscription-required', handler);
-  }, []);
-
-  const handleCloseUpgradeModal = useCallback(() => {
-    setUpgradeModalOpen(false);
-    setUpgradeMessage('');
-  }, []);
 
   return (
     <ErrorBoundary>
@@ -165,15 +108,6 @@ function App() {
         <Route path="/login" component={Login} />
         <Route path="/register" component={Register} />
         <Route path="/clerk-test" component={ClerkTest} />
-
-          {/* Flag-independent preview of the scheduling workspace (needs auth for real data) */}
-          <Route path="/proto/schedule">
-            <ProtectedRoute>
-              <Layout>
-                <ProtoSchedule />
-              </Layout>
-            </ProtectedRoute>
-          </Route>
 
         {/* Protected routes */}
         <Route path="/">
@@ -196,14 +130,6 @@ function App() {
           <ProtectedRoute>
             <Layout>
               <Search />
-            </Layout>
-          </ProtectedRoute>
-        </Route>
-
-        <Route path="/lineup">
-          <ProtectedRoute>
-            <Layout>
-                <ProtoSchedule />
             </Layout>
           </ProtectedRoute>
         </Route>
@@ -302,11 +228,6 @@ function App() {
         </Switch>
 
         <Toaster position="top-right" />
-        <UpgradeModal
-          opened={upgradeModalOpen}
-          onClose={handleCloseUpgradeModal}
-          message={upgradeMessage}
-        />
       </QueryClientProvider>
     </ErrorBoundary>
   );

@@ -14,7 +14,6 @@ export function Navigation() {
     { path: '/browse', label: 'Browse' },
     { path: '/library', label: 'Library' },
     ...(flags.reviews ? [{ path: '/reviews', label: 'Reviews' }] : []),
-    { path: '/lineup', label: 'Lineup' },
     { path: '/stats', label: 'Stats' },
     { path: '/settings', label: 'Settings' },
   ];

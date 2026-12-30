@@ -12,13 +12,13 @@ import {
 import { Search as SearchIcon } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { toast } from 'sonner';
-import { searchContent, getContentByTmdbId, getContentByMalId, addToQueue, getQueue } from '../api/content';
+import { searchContent, getContentByTmdbId, getContentByMalId } from '../api/content';
 import { getLibrary, addToLibrary } from '../api/library';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PageContainer } from '../components/layout/PageContainer';
 import { SearchResultCard } from '../components/search/SearchResultCard';
 import { ContentDetailModal } from '../components/browse/ContentDetailModal';
-import type { SearchResult, SearchResponse, QueueItem } from '../types/api';
+import type { SearchResult, SearchResponse } from '../types/api';
 import type { LibraryStatus } from '../types/library.types';
 import { contentHref } from '../utils/contentHref';
 
@@ -37,7 +37,6 @@ export function Search() {
   const [includeAdult] = useState(false);
   const [animeOnly, setAnimeOnly] = useState(initialAnime);
   const [titlePreference] = useState<'english' | 'japanese' | 'romanji'>('english');
-  const [addingToQueueId, setAddingToQueueId] = useState<string | null>(null);
   const [addingToLibraryId, setAddingToLibraryId] = useState<string | null>(null);
   const [selectedContent, setSelectedContent] = useState<SearchResult | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -133,12 +132,6 @@ export function Search() {
     }
   }, [searchQuery, lastKnownMetadata]);
 
-  // Get queue to check if items are already in queue
-  const { data: queue } = useQuery({
-    queryKey: ['queue'],
-    queryFn: getQueue,
-  });
-
   // Get library to check if items are already in library
   const { data: library } = useQuery({
     queryKey: ['library'],
@@ -167,26 +160,6 @@ export function Search() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Check if a search result is already in the queue
-  // This checks both cached_id and also tries to match by tmdb_id/mal_id if cached_id is null
-  const isInQueue = (result: SearchResult): boolean => {
-    if (!queue) return false;
-    
-    // First check by cached_id (most reliable)
-    if (result.cached_id) {
-      return queue.some((item) => item.content_id === result.cached_id);
-    }
-    
-    // If no cached_id, try to match by checking if any queue item has matching tmdb_id or mal_id
-    // This handles cases where content was just cached but search results haven't updated yet
-    return queue.some((item) => {
-      if (result.tmdb_id && item.tmdb_id === result.tmdb_id) return true;
-      // For Jikan results, we'd need to check mal_id, but queue items don't have mal_id
-      // So we rely on cached_id being set after caching
-      return false;
-    });
-  };
-
   // Check if a search result is in library and get its status
   const getLibraryStatus = (result: SearchResult): { inLibrary: boolean; status: LibraryStatus | null } => {
     if (!library || !result.cached_id) return { inLibrary: false, status: null };
@@ -196,103 +169,6 @@ export function Search() {
       status: (libraryItem?.status as LibraryStatus) || null,
     };
   };
-
-  // Add to queue mutation with optimistic updates
-  const addToQueueMutation = useMutation<
-    QueueItem,
-    Error,
-    SearchResult,
-    { previousQueue: QueueItem[] | undefined; contentId: string }
-  >({
-    mutationFn: async (result: SearchResult) => {
-      // First, fetch/cache the content if not cached
-      let contentId = result.cached_id;
-      
-      if (!contentId) {
-        // Handle Jikan vs TMDB differently
-        if (result.mal_id && result.data_source === 'jikan') {
-          const content = await getContentByMalId(result.mal_id);
-          contentId = content.id;
-        } else if (result.tmdb_id) {
-          const content = await getContentByTmdbId(result.tmdb_id, result.content_type);
-          contentId = content.id;
-        } else {
-          throw new Error('No valid content ID found');
-        }
-      }
-      
-      // Then add to queue
-      return addToQueue({ content_id: contentId });
-    },
-    onMutate: async (result) => {
-      // Track which item is being added
-      const itemKey = `${result.data_source || 'tmdb'}-${result.mal_id || result.tmdb_id}-${result.content_type}`;
-      setAddingToQueueId(itemKey);
-      
-      // Cancel any outgoing refetches to avoid overwriting optimistic update
-      await queryClient.cancelQueries({ queryKey: ['queue'] });
-      
-      // Snapshot the previous value
-      const previousQueue = queryClient.getQueryData<QueueItem[]>(['queue']);
-      
-      // Get or cache content ID
-      let contentId = result.cached_id;
-      if (!contentId) {
-        if (result.mal_id && result.data_source === 'jikan') {
-          const content = await getContentByMalId(result.mal_id);
-          contentId = content.id;
-        } else if (result.tmdb_id) {
-          const content = await getContentByTmdbId(result.tmdb_id, result.content_type);
-          contentId = content.id;
-        }
-      }
-      
-      if (contentId) {
-        // Optimistically add to queue
-        const optimisticItem: QueueItem = {
-          id: `temp-${Date.now()}`,
-          content_id: contentId,
-          position: (previousQueue?.length || 0) + 1,
-          created_at: new Date().toISOString(),
-          title: result.title_english || result.title,
-          poster_url: result.poster_url,
-          content_type: result.content_type === 'movie' ? 'movie' : 'show',
-        };
-        
-        queryClient.setQueryData<QueueItem[]>(['queue'], (old) => 
-          old ? [...old, optimisticItem] : [optimisticItem]
-        );
-      }
-      
-      return { previousQueue, contentId: contentId || '' };
-    },
-    onSuccess: (data) => {
-      // Update with real data from server
-      queryClient.setQueryData<QueueItem[]>(['queue'], (old) => {
-        if (!old) return [data];
-        // Replace optimistic item with real one
-        return old.map(item => 
-          item.id.startsWith('temp-') && item.content_id === data.content_id 
-            ? data 
-            : item
-        );
-      });
-      setAddingToQueueId(null);
-      toast.success('Added to queue!');
-    },
-    onError: (error, _result, context) => {
-      // Rollback on error
-      if (context?.previousQueue) {
-        queryClient.setQueryData(['queue'], context.previousQueue);
-      }
-      setAddingToQueueId(null);
-      toast.error(error.message || 'Failed to add to queue');
-    },
-    onSettled: () => {
-      // Always refetch after error or success to ensure consistency
-      queryClient.invalidateQueries({ queryKey: ['queue'] });
-    },
-  });
 
   // Add to library mutation
   const addToLibraryMutation = useMutation({
@@ -348,7 +224,6 @@ export function Search() {
           <PageHeader
             title="Search"
             subtitle="Find shows and movies"
-            backLink={{ label: 'Back to Lineup', onClick: () => setLocation('/queue') }}
           />
 
           {/* Filters - Simple inline controls */}
@@ -459,7 +334,6 @@ export function Search() {
                       setModalOpen(true);
                     }
                   }}
-                  isInQueue={isInQueue(result)}
                   titlePreference={titlePreference}
                   isInLibrary={libraryInfo.inLibrary}
                   libraryStatus={libraryInfo.status}
@@ -534,13 +408,7 @@ export function Search() {
               addToLibraryMutation.mutate(selectedContent);
             }
           }}
-          onAddToQueue={() => {
-            if (selectedContent) {
-              addToQueueMutation.mutate(selectedContent);
-            }
-          }}
           isAddingToLibrary={addingToLibraryId === `${selectedContent?.data_source || 'tmdb'}-${selectedContent?.mal_id || selectedContent?.tmdb_id}-${selectedContent?.content_type}`}
-          isAddingToQueue={addingToQueueId === `${selectedContent?.data_source || 'tmdb'}-${selectedContent?.mal_id || selectedContent?.tmdb_id}-${selectedContent?.content_type}`}
         />
     </PageContainer>
   );

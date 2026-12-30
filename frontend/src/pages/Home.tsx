@@ -1,16 +1,12 @@
 import { useState } from 'react';
-import { Loader, Center, Stack, Text } from '@mantine/core';
 import { ChevronUp, ChevronDown, Eye, EyeOff, SlidersHorizontal } from 'lucide-react';
-import { useHomeData } from '../hooks/useHomeData';
 import { useHomeLayout } from '../hooks/useHomeLayout';
-import { TonightSection } from '../components/home/TonightSection';
 import { SearchWidget } from '../components/home/SearchWidget';
 import { ContinueWatching } from '../components/home/ContinueWatching';
 import { NeedsYou } from '../components/home/NeedsYou';
 import { Recap } from '../components/home/Recap';
 
 const WIDGETS = [
-  { id: 'tonight', label: 'Tonight' },
   { id: 'quick-add', label: 'Quick add' },
   { id: 'up-next', label: 'Up next' },
   { id: 'needs-you', label: 'Needs you' },
@@ -46,45 +42,10 @@ function IconButton({
 }
 
 export function Home() {
-  const {
-    nowItem,
-    earlierItems,
-    laterItems,
-    comingUpItems,
-    hasScheduleButNothingYet,
-    hasScheduleButAllEnded,
-    isInGap,
-    dates,
-    isLoading,
-  } = useHomeData();
-
   const { order, isHidden, moveUp, moveDown, toggleHidden } = useHomeLayout(WIDGET_IDS);
   const [editing, setEditing] = useState(false);
 
-  if (isLoading) {
-    return (
-      <Center py={60}>
-        <Stack align="center" gap="md">
-          <Loader size="lg" />
-          <Text c="dimmed">Loading...</Text>
-        </Stack>
-      </Center>
-    );
-  }
-
   const elements: Record<string, React.ReactNode> = {
-    'tonight': (
-      <TonightSection
-        nowItem={nowItem}
-        earlierItems={earlierItems}
-        laterItems={laterItems}
-        comingUpItems={comingUpItems}
-        hasScheduleButNothingYet={hasScheduleButNothingYet}
-        hasScheduleButAllEnded={hasScheduleButAllEnded}
-        isInGap={isInGap}
-        dateString={dates.today}
-      />
-    ),
     'quick-add': <SearchWidget />,
     'up-next': <ContinueWatching />,
     'needs-you': <NeedsYou />,

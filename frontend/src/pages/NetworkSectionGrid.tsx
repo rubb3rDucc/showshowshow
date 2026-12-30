@@ -6,7 +6,7 @@ import { useState, useMemo, useReducer, useEffect } from 'react';
 import { toast } from 'sonner';
 import { getNetworkContent, type NetworkContent } from '../api/networks';
 import { addToLibrary } from '../api/library';
-import { addToQueue, getContentByTmdbId } from '../api/content';
+import { getContentByTmdbId } from '../api/content';
 import { LazyImage } from '../components/browse/LazyImage';
 import { ContentDetailModal } from '../components/browse/ContentDetailModal';
 
@@ -158,32 +158,6 @@ export function NetworkSectionGrid() {
     },
   });
 
-  // Mutation for adding to queue
-  const addToQueueMutation = useMutation({
-    mutationFn: async (tmdbId: number) => {
-      // This will automatically cache the content if it doesn't exist
-      const content = await getContentByTmdbId(tmdbId, 'tv');
-      
-      if (!content || !content.id) {
-        throw new Error('Failed to fetch or cache content. Please try again.');
-      }
-      
-      return addToQueue({ content_id: content.id });
-    },
-    onSuccess: () => {
-      toast.success('Added to Lineup', {
-        description: `${selectedContent?.title} is ready to be scheduled`,
-      });
-      queryClient.invalidateQueries({ queryKey: ['queue'] });
-      setContentModalOpen(false);
-    },
-    onError: (error: Error) => {
-      toast.error('Failed to add to lineup', {
-        description: error.message || 'Something went wrong',
-      });
-    },
-  });
-
   const handleContentClick = (item: Content) => {
     const normalizedItem = {
       ...item,
@@ -197,12 +171,6 @@ export function NetworkSectionGrid() {
   const handleAddToLibrary = async () => {
     if (selectedContent?.tmdb_id) {
       addToLibraryMutation.mutate(selectedContent.tmdb_id);
-    }
-  };
-
-  const handleAddToQueue = async () => {
-    if (selectedContent?.tmdb_id) {
-      addToQueueMutation.mutate(selectedContent.tmdb_id);
     }
   };
 
@@ -566,9 +534,7 @@ export function NetworkSectionGrid() {
         isOpen={contentModalOpen}
         onClose={() => setContentModalOpen(false)}
         onAddToLibrary={handleAddToLibrary}
-        onAddToQueue={handleAddToQueue}
         isAddingToLibrary={addToLibraryMutation.isPending}
-        isAddingToQueue={addToQueueMutation.isPending}
       />
     </div>
   );

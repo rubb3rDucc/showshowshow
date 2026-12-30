@@ -14,7 +14,6 @@ import { NetworkSearch, type SearchFilters } from '../components/browse/NetworkS
 import { ContentDetailModal } from '../components/browse/ContentDetailModal';
 import { getNetworkContent, type NetworkContent } from '../api/networks';
 import { addToLibrary } from '../api/library';
-import { addToQueue } from '../api/content';
 import { getContentByTmdbId } from '../api/content';
 
 type NetworkContentItem = NetworkContent['content'][number];
@@ -108,34 +107,6 @@ export function Browse() {
     },
   });
 
-  // Mutation for adding to queue
-  const addToQueueMutation = useMutation({
-    mutationFn: async (tmdbId: number) => {
-      // Network content is always TV shows, so specify type='tv'
-      // This will automatically cache the content if it doesn't exist
-      const content = await getContentByTmdbId(tmdbId, 'tv');
-
-      if (!content || !content.id) {
-        throw new Error('Failed to fetch or cache content. Please try again.');
-      }
-
-      return addToQueue({ content_id: content.id });
-    },
-    onSuccess: () => {
-      toast.success('Added to Lineup', {
-        description: `${selectedContent?.title} is ready to be scheduled`,
-      });
-      queryClient.invalidateQueries({ queryKey: ['queue'] });
-      setContentModalOpen(false);
-    },
-    onError: (error: Error) => {
-      captureApiError(error, { operation: 'addToQueue' });
-      toast.error('Failed to add to lineup', {
-        description: error.message || 'Something went wrong',
-      });
-    },
-  });
-
   const handleNetworkClick = (networkId: string) => {
     // Directly set the network ID and update URL
     setSelectedNetworkId(networkId);
@@ -169,12 +140,6 @@ export function Browse() {
   const handleAddToLibrary = async () => {
     if (selectedContent?.tmdb_id) {
       addToLibraryMutation.mutate(selectedContent.tmdb_id);
-    }
-  };
-
-  const handleAddToQueue = async () => {
-    if (selectedContent?.tmdb_id) {
-      addToQueueMutation.mutate(selectedContent.tmdb_id);
     }
   };
 
@@ -571,9 +536,7 @@ export function Browse() {
           isOpen={contentModalOpen}
           onClose={() => setContentModalOpen(false)}
           onAddToLibrary={handleAddToLibrary}
-          onAddToQueue={handleAddToQueue}
           isAddingToLibrary={addToLibraryMutation.isPending}
-          isAddingToQueue={addToQueueMutation.isPending}
         />
       </>
     );

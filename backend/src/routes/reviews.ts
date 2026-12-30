@@ -1,6 +1,6 @@
+import { authenticateClerk } from '../plugins/clerk-auth.js';
 import type { FastifyInstance } from 'fastify';
 import { db } from '../db/index.js';
-import { requireActiveSubscription } from '../plugins/entitlements.js';
 import { NotFoundError, ValidationError } from '../lib/errors.js';
 import { validateReviewBody } from '../lib/review-body-validation.js';
 
@@ -8,7 +8,7 @@ const MAX_TITLE_LENGTH = 500;
 
 export const reviewsRoutes = async (fastify: FastifyInstance) => {
   // List the current user's reviews
-  fastify.get('/api/reviews', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.get('/api/reviews', { preHandler: authenticateClerk }, async (request, reply) => {
     const userId = request.user!.userId;
 
     const reviews = await db
@@ -22,7 +22,7 @@ export const reviewsRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Get a single review
-  fastify.get('/api/reviews/:id', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.get('/api/reviews/:id', { preHandler: authenticateClerk }, async (request, reply) => {
     const userId = request.user!.userId;
     const { id } = request.params as { id: string };
 
@@ -41,7 +41,7 @@ export const reviewsRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Create a new (empty) review
-  fastify.post('/api/reviews', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.post('/api/reviews', { preHandler: authenticateClerk }, async (request, reply) => {
     const userId = request.user!.userId;
 
     const now = new Date();
@@ -62,7 +62,7 @@ export const reviewsRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Update a review (partial)
-  fastify.patch('/api/reviews/:id', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.patch('/api/reviews/:id', { preHandler: authenticateClerk }, async (request, reply) => {
     const userId = request.user!.userId;
     const { id } = request.params as { id: string };
     const { title, body } = request.body as { title?: unknown; body?: unknown };
@@ -104,7 +104,7 @@ export const reviewsRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Delete a review
-  fastify.delete('/api/reviews/:id', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.delete('/api/reviews/:id', { preHandler: authenticateClerk }, async (request, reply) => {
     const userId = request.user!.userId;
     const { id } = request.params as { id: string };
 

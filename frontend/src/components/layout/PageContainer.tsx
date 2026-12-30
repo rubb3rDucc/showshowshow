@@ -18,7 +18,7 @@ interface PageContainerProps {
 /**
  * Canonical page frame: owns the page background, centered max-width, and the
  * standard padding rhythm so every page sits in the identical frame. Pairs with
- * PageHeader. Padding follows the Home / lineup pages as the guideline.
+ * PageHeader. Padding follows the Home page as the guideline.
  */
 export function PageContainer({
   children,

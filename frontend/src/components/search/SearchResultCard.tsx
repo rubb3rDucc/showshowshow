@@ -7,7 +7,6 @@ import { normalizeRating } from '../../utils/rating'
 interface SearchResultCardProps {
   item: SearchResult
   onClick: () => void
-  isInQueue?: boolean
   titlePreference?: 'english' | 'japanese' | 'romanji'
   isInLibrary?: boolean
   libraryStatus?: LibraryStatus | null

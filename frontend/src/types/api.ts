@@ -84,29 +84,6 @@ export interface SearchResponse {
   total_results: number;
 }
 
-export interface QueueItem {
-  id: string;
-  user_id?: string;
-  content_id: string;
-  position: number;
-  season?: number | null;
-  episode?: number | null;
-  is_active?: boolean; // false = stays in the lineup but the generator skips it
-  // Per-show scheduler flags the generator honors for this show.
-  include_watched?: boolean;
-  episode_order?: 'sequential' | 'shuffle';
-  resume_from_last_watched?: boolean;
-  created_at: string;
-  // Joined data from backend
-  tmdb_id?: number;
-  title?: string;
-  poster_url?: string | null;
-  content_type?: 'show' | 'movie';
-  number_of_seasons?: number | null;
-  number_of_episodes?: number | null;
-  content?: Content;
-}
-
 export interface Episode {
   id: string;
   content_id: string;
@@ -118,51 +95,4 @@ export interface Episode {
   air_date: string | null;
   still_url: string | null;
   created_at: string;
-}
-
-export interface ScheduleItem {
-  id: string;
-  user_id?: string;
-  content_id: string;
-  season: number | null;
-  episode: number | null;
-  scheduled_time: string;
-  duration: number;
-  source_type?: string;
-  source_id?: string | null;
-  watched: boolean;
-  is_rerun?: boolean;
-  timezone_offset?: string | null; // Timezone offset in format like "-05:00" (EST) or "+00:00" (UTC)
-  created_at?: string;
-  // Joined data from backend
-  tmdb_id?: number;
-  title: string;
-  poster_url: string | null;
-  content_type: 'show' | 'movie';
-  rating?: string | null;
-  episode_title?: string | null;
-}
-
-export interface GenerateScheduleRequest {
-  start_date: string;
-  end_date: string;
-  start_time?: string;
-  end_time?: string;
-  time_slot_duration?: number; // in minutes (default: 30)
-  timezone_offset?: string; // Timezone offset like "-05:00" (EST) or "+00:00" (UTC)
-  rotation_type?: 'round_robin' | 'random' | 'round_robin_double' | 'marathon';
-  marathon_content_id?: string; // marathon: which show to binge first
-  slot_sizing?: 'fixed' | 'fit';
-  include_reruns?: boolean;
-  episode_filters?: Record<
-    string,
-    {
-      mode: 'all' | 'include' | 'exclude';
-      seasons?: number[];
-      episodes?: Array<{ season: number; episode: number }>;
-    }
-  >;
-  // Frequency controls (global)
-  appearance_cap?: number; // max times any title appears across the run
-  min_gap_minutes?: number; // min minutes between repeats of the same title
 }

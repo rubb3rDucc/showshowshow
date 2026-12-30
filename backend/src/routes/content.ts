@@ -9,7 +9,6 @@ import { dbTypeToApiType } from '../lib/content-type.js';
 import { NotFoundError, ValidationError, ExternalServiceUnavailableError } from '../lib/errors.js';
 import { parseIntWithDefault } from '../lib/utils.js';
 import { authenticateClerk } from '../plugins/clerk-auth.js';
-import { requireActiveSubscription } from '../plugins/entitlements.js';
 import type { FastifyInstance } from 'fastify';
 
 function parseMalId(params: unknown): number {
@@ -283,18 +282,18 @@ export const contentRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Get or cache Jikan content by MAL ID
-  fastify.get('/api/content/jikan/:malId', { preHandler: requireActiveSubscription }, async (request) => {
+  fastify.get('/api/content/jikan/:malId', { preHandler: authenticateClerk }, async (request) => {
     // Episodes are fetched on demand via /api/content/by-id/:contentId/episodes
     return getOrCacheAnimeContent(parseMalId(request.params));
   });
 
   // Anime detail page, keyed by MAL id: content row plus cast, crew, relations, streaming
-  fastify.get('/api/content/anime/:malId', { preHandler: requireActiveSubscription }, async (request) => {
+  fastify.get('/api/content/anime/:malId', { preHandler: authenticateClerk }, async (request) => {
     return getAnimeTitleDetail(parseMalId(request.params));
   });
 
   // Season picker for anime split across entries (Season 1..Final); empty for one season
-  fastify.get('/api/content/anime/:malId/seasons', { preHandler: requireActiveSubscription }, async (request) => {
+  fastify.get('/api/content/anime/:malId/seasons', { preHandler: authenticateClerk }, async (request) => {
     return { seasons: await getAnimeSeasons(parseMalId(request.params)) };
   });
 
@@ -304,7 +303,7 @@ export const contentRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Get show or movie details (and cache in database)
-  fastify.get('/api/content/:tmdbId', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.get('/api/content/:tmdbId', { preHandler: authenticateClerk }, async (request, reply) => {
     const { tmdbId } = request.params as { tmdbId: string };
     const { type } = request.query as { type?: 'tv' | 'movie' };
     const tmdbIdNum = parseInt(tmdbId, 10);
@@ -558,7 +557,7 @@ export const contentRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Get episodes for a show by content_id (supports both TMDB and Jikan)
-  fastify.get('/api/content/by-id/:contentId/episodes', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.get('/api/content/by-id/:contentId/episodes', { preHandler: authenticateClerk }, async (request, reply) => {
     const { contentId } = request.params as { contentId: string };
     const { season } = request.query as { season?: string };
 
@@ -781,7 +780,7 @@ export const contentRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Get episodes for a show by TMDB ID (legacy endpoint, kept for backward compatibility)
-  fastify.get('/api/content/:tmdbId/episodes', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.get('/api/content/:tmdbId/episodes', { preHandler: authenticateClerk }, async (request, reply) => {
     const { tmdbId } = request.params as { tmdbId: string };
     const { season } = request.query as { season?: string };
     const tmdbIdNum = parseInt(tmdbId, 10);
@@ -843,7 +842,7 @@ export const contentRoutes = async (fastify: FastifyInstance) => {
   });
 
   // Refresh/update existing content (re-fetch from API and update database)
-  fastify.put('/api/content/:contentId/refresh', { preHandler: requireActiveSubscription }, async (request, reply) => {
+  fastify.put('/api/content/:contentId/refresh', { preHandler: authenticateClerk }, async (request, reply) => {
     const { contentId } = request.params as { contentId: string };
 
     // Get existing content
@@ -949,48 +948,4 @@ export const contentRoutes = async (fastify: FastifyInstance) => {
 
     return reply.send(updatedContent);
   });
-
-  // Get user's library (all content they've added)
-  fastify.get('/api/content/library', { preHandler: authenticateClerk }, async (request, reply) => {
-    if (!request.user) {
-      return reply.code(401).send({ error: 'Unauthorized' });
-    }
-
-    const userId = request.user.userId;
-
-    // Get content from queue, schedule, or watch history
-    const libraryContent = await db
-      .selectFrom('content')
-      .selectAll()
-      .where((eb) =>
-        eb.or([
-          eb.exists(
-            eb
-              .selectFrom('queue')
-              .select('id')
-              .whereRef('queue.content_id', '=', 'content.id')
-              .where('queue.user_id', '=', userId)
-          ),
-          eb.exists(
-            eb
-              .selectFrom('schedule')
-              .select('id')
-              .whereRef('schedule.content_id', '=', 'content.id')
-              .where('schedule.user_id', '=', userId)
-          ),
-          eb.exists(
-            eb
-              .selectFrom('watch_history')
-              .select('id')
-              .whereRef('watch_history.content_id', '=', 'content.id')
-              .where('watch_history.user_id', '=', userId)
-          ),
-        ])
-      )
-      .orderBy('created_at', 'desc')
-      .execute();
-
-    return reply.send(libraryContent);
-  });
 };
-

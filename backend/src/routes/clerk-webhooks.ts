@@ -159,19 +159,6 @@ async function handleUserCreated(evt: WebhookEvent) {
     return;
   }
 
-  // Check if this email was previously deleted (trial abuse prevention)
-  const previouslyDeleted = await db
-    .selectFrom('deleted_users')
-    .select(['email', 'had_active_subscription', 'deleted_at'])
-    .where('email', '=', email)
-    .executeTakeFirst();
-
-  // If user previously had a subscription, or deleted within last 30 days, no new trial
-  const skipTrial = previouslyDeleted && (
-    previouslyDeleted.had_active_subscription ||
-    (previouslyDeleted.deleted_at && (Date.now() - new Date(previouslyDeleted.deleted_at).getTime()) < 30 * 24 * 60 * 60 * 1000)
-  );
-
   // Create user and preferences in a transaction
   await db.transaction().execute(async (trx) => {
     const userId = crypto.randomUUID();
@@ -210,17 +197,13 @@ async function handleUserCreated(evt: WebhookEvent) {
       })
       .execute();
 
-    // Create user_entitlements
-    // Skip trial if user previously deleted account (abuse prevention)
-    const trialExpiresAt = skipTrial ? null : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-    const initialPlan = skipTrial ? 'free' : 'preview';
-
+    // Everyone is on the free plan; nothing is gated on it
     await trx
       .insertInto('user_entitlements')
       .values({
         user_id: userId,
-        plan: initialPlan,
-        preview_expires_at: trialExpiresAt,
+        plan: 'free',
+        preview_expires_at: null,
         pro_expires_at: null,
         stripe_customer_id: null,
         created_at: new Date(),
@@ -235,9 +218,6 @@ async function handleUserCreated(evt: WebhookEvent) {
       auth_provider: 'clerk',
       is_admin: isAdmin,
       signup_source: 'clerk_webhook',
-      plan: initialPlan,
-      trial_expires_at: trialExpiresAt?.toISOString() || null,
-      is_returning_user: !!previouslyDeleted,
     });
   });
 }
